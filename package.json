@@ -20,7 +20,7 @@
   "devDependencies": {
     "@types/node": "^26.6.5",
     "esbuild": "^0.28.2",
-    "obsidian": "^1.14.4",
+    "obsidian": "^1.16.0",
     "selenium-webdriver": "^4.51.0",
     "typescript": "^5.3.3"
   }
