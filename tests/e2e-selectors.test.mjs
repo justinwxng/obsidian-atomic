@@ -389,7 +389,8 @@ test("plugin UI keeps stable Selenium data-testid hooks", () => {
   assert.match(styles, /\.setting-items > \.atomic-setting-exercise-type\.setting-item/);
   assert.match(styles, /\.bases-td \.atomic-property-select[\s\S]*?padding:\s*var\(--size-2-1,\s*2px\)\s*26px/);
   assert.match(styles, /\.atomic-modal-input-full/);
-  assert.match(styles, /fonts\/caveat-latin-400\.woff2/);
+  assert.doesNotMatch(styles, /fonts\/caveat-latin-400\.woff2/);
+  assert.match(styles, /--atomic-cue-font:[^;]*cursive;/);
   assert.match(styles, /Atomic Cue CJK/);
   assert.match(styles, /DFKai-SB/);
   assert.match(styles, /max-height:\s*none/);

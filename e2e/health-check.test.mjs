@@ -540,6 +540,15 @@ describe("Obsidian Selenium health check", { skip: skipReason || undefined, conc
       assert.equal(lightbox.paddingTop, lightbox.sourcePaddingTop);
       assert.equal(lightbox.fontFamily, lightbox.sourceFontFamily);
       assert.match(String(lightbox.fontFamily), /Caveat/i);
+      assert.match(String(lightbox.fontFamily), /cursive/i);
+      const fontErrors = (await driver.manage().logs().get("browser")).filter((entry) =>
+        /caveat-latin-400\.woff2/i.test(entry.message),
+      );
+      assert.deepEqual(
+        fontErrors.map((entry) => entry.message),
+        [],
+        "cue cards must not trigger a missing font 404",
+      );
       assert.match(String(lightbox.sheetBgImage), /linear-gradient/, "centered paper keeps the ruled card");
       assert.notEqual(lightbox.sheetBg, "rgb(255, 255, 255)", "centered paper stays pastel, not plain white");
 
