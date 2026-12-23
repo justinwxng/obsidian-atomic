@@ -1848,11 +1848,13 @@ describe("Obsidian Selenium health check", { skip: skipReason || undefined, conc
           probe.text = "Cable front raise · Shoulder";
           select.add(probe);
           select.value = probe.value;
+          const selectStyle = getComputedStyle(select);
           const canvas = document.createElement("canvas");
           const ctx = canvas.getContext("2d");
-          ctx.font = getComputedStyle(select).font;
+          ctx.font = selectStyle.font;
           const textW = ctx.measureText(probe.text).width;
-          exerciseFits = select.getBoundingClientRect().width + 1 >= textW;
+          const paddingRight = parseFloat(selectStyle.paddingRight) || 0;
+          exerciseFits = select.getBoundingClientRect().width - paddingRight + 1 >= textW;
           select.value = previous;
           probe.remove();
         }
@@ -1874,6 +1876,65 @@ describe("Obsidian Selenium health check", { skip: skipReason || undefined, conc
         true,
         `exercise name should stay fully visible: ${JSON.stringify(sessionLayout)}`,
       );
+      const darkDropdown = await driver.executeScript(`
+        const select = document.querySelector('[data-testid="atomic-gym-log-exercise"]');
+        if (!select) return null;
+        const hadDark = document.body.classList.contains("theme-dark");
+        const hadLight = document.body.classList.contains("theme-light");
+        const read = () => {
+          const cs = getComputedStyle(select);
+          return {
+            appearance: cs.appearance,
+            backgroundImage: cs.backgroundImage,
+            backgroundRepeat: cs.backgroundRepeat,
+            backgroundPosition: cs.backgroundPosition,
+            backgroundSize: cs.backgroundSize,
+            paddingRight: parseFloat(cs.paddingRight) || 0,
+          };
+        };
+        const style = document.createElement("style");
+        try {
+          document.body.classList.add("theme-dark");
+          document.body.classList.remove("theme-light");
+          const vanilla = read();
+          style.textContent = \`
+            body.theme-dark select.dropdown {
+              background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23FFF' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+            }
+          \`;
+          document.head.appendChild(style);
+          const themed = read();
+          return { vanilla, themed };
+        } finally {
+          style.remove();
+          document.body.classList.toggle("theme-dark", hadDark);
+          document.body.classList.toggle("theme-light", hadLight);
+        }
+      `);
+      assert.ok(darkDropdown, "gym exercise dropdown should be measurable in dark mode");
+      for (const [mode, state] of Object.entries(darkDropdown)) {
+        assert.equal(state.appearance, "none", `${mode} appearance should be none`);
+        assert.notEqual(state.backgroundImage, "none", `${mode} chevron SVG should stay visible`);
+        const repeats = state.backgroundRepeat.split(",").map((part) => part.trim());
+        assert.ok(
+          repeats.length > 0 && repeats.every((part) => part === "no-repeat"),
+          `${mode} backgroundRepeat should not tile: ${state.backgroundRepeat}`,
+        );
+        assert.notEqual(
+          state.backgroundPosition.split(",")[0].trim(),
+          "0% 0%",
+          `${mode} chevron should stay right-aligned: ${state.backgroundPosition}`,
+        );
+        assert.notEqual(
+          state.backgroundSize.split(",")[0].trim(),
+          "auto",
+          `${mode} chevron should keep Obsidian sizing: ${state.backgroundSize}`,
+        );
+        assert.ok(
+          state.paddingRight >= 24,
+          `${mode} paddingRight=${state.paddingRight}px must clear chevron`,
+        );
+      }
       if (sessionLayout.gymW > 560) {
         assert.ok(
           sessionLayout.cols >= 4,
@@ -2575,7 +2636,11 @@ ${E2E_CUE_LOG_FENCE}
             const sel = document.querySelector('.bases-td[data-property="note.status"] .atomic-property-select');
             if (sel) {
               const cs = getComputedStyle(sel);
-              return { paddingRight: parseFloat(cs.paddingRight), textOverflow: cs.textOverflow };
+              return {
+                paddingRight: parseFloat(cs.paddingRight),
+                textOverflow: cs.textOverflow,
+                backgroundRepeat: cs.backgroundRepeat,
+              };
             }
             await new Promise((r) => setTimeout(r, 150));
           }
@@ -2588,6 +2653,12 @@ ${E2E_CUE_LOG_FENCE}
         `Bases dropdown paddingRight=${basesSelectPad.paddingRight}px must clear chevron`,
       );
       assert.equal(basesSelectPad.textOverflow, "ellipsis");
+      assert.ok(
+        basesSelectPad.backgroundRepeat
+          .split(",")
+          .every((part) => part.trim() === "no-repeat"),
+        `Bases dropdown backgroundRepeat should not tile: ${basesSelectPad.backgroundRepeat}`,
+      );
 
       await openAtomicSettings(driver);
       const readingRow = await waitCss(
