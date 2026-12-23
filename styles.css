@@ -2837,7 +2837,6 @@
 }
 
 .fitness-plugin .atomic-field input,
-.fitness-plugin .atomic-field select,
 .fitness-plugin .atomic-field textarea,
 .fitness-plugin .atomic-stepper input {
   border: 0;
@@ -2846,6 +2845,18 @@
   font: inherit;
   min-width: 0;
   padding: 0;
+  box-shadow: none;
+}
+
+/* Keep Obsidian's dropdown chevron sizing, placement, and repeat intact. */
+.fitness-plugin .atomic-field select {
+  border: 0;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  padding: 0 28px 0 0;
   box-shadow: none;
 }
 

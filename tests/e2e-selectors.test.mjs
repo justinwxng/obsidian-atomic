@@ -388,6 +388,22 @@ test("plugin UI keeps stable Selenium data-testid hooks", () => {
   assert.match(styles, /atomic-setting-field-label/);
   assert.match(styles, /\.setting-items > \.atomic-setting-exercise-type\.setting-item/);
   assert.match(styles, /\.bases-td \.atomic-property-select[\s\S]*?padding:\s*var\(--size-2-1,\s*2px\)\s*26px/);
+  assert.match(
+    styles,
+    /\.fitness-plugin \.atomic-field select\s*\{[^}]*background-color:\s*transparent/s,
+  );
+  assert.match(
+    styles,
+    /\.fitness-plugin \.atomic-field select\s*\{[^}]*background-repeat:\s*no-repeat/s,
+  );
+  assert.match(
+    styles,
+    /\.fitness-plugin \.atomic-field select\s*\{[^}]*padding:\s*0\s+28px\s+0\s+0/s,
+  );
+  assert.doesNotMatch(
+    styles,
+    /\.fitness-plugin \.atomic-field select[^{]*\{[^}]*\bbackground:\s*transparent/s,
+  );
   assert.match(styles, /\.atomic-modal-input-full/);
   assert.doesNotMatch(styles, /fonts\/caveat-latin-400\.woff2/);
   assert.match(styles, /--atomic-cue-font:[^;]*cursive;/);
