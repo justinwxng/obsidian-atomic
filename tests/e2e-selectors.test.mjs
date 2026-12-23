@@ -399,13 +399,10 @@ test("plugin UI keeps stable Selenium data-testid hooks", () => {
   assert.doesNotMatch(styles, /!important/);
   assert.match(
     styles,
-    /\.fitness-plugin \.atomic-heat-scroll\s*\{[^}]*scrollbar-width:\s*none/s,
+    /\.fitness-plugin \.atomic-heat-scroll\s*\{[^}]*--scrollbar-native-width:\s*none/s,
   );
-  assert.doesNotMatch(
-    styles.replace(/\.fitness-plugin \.atomic-heat-scroll\s*\{[^}]*\}/g, ""),
-    /scrollbar-width/,
-  );
-  // css-masks, css-clip-path, and multicolumn are only partial on Obsidian 1.4.5.
+  assert.doesNotMatch(styles, /scrollbar-width/);
+  // css-scrollbar, css-masks, css-clip-path, and multicolumn are only partial on Obsidian 1.4.5.
   assert.doesNotMatch(styles, /-webkit-mask/);
   assert.doesNotMatch(styles, /(?:^|[^a-z-])mask(?:-|\s*:)/im);
   assert.doesNotMatch(styles, /(?<![\w-])column-gap\s*:/);
