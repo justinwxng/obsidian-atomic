@@ -1,7 +1,7 @@
 {
-  "version": "1.5.7",
+  "version": "1.5.8",
   "body": {
-    "en": "Atomic has a new look. The dashboard, heatmap, cue cards, book shelf, and timer got a new design. Give them a try.",
-    "zh-Hant": "Atomic 個樣新咗 — Dashboard、Heat Map、cue cards、書架同 timer 都改咗個設計，快啲試吓啦！"
+    "en": "Fixed repeating chevron arrows on the gym log exercise dropdown when using custom dark themes. Updated the plugin author URL to https://github.com/justinwxng and cleared the Obsidian 1.4.5 css-scrollbar lint warning.",
+    "zh-Hant": "整好咗 Gym log 動作 dropdown 啲箭嘴重複疊住嘅問題，特別係用緊 dark theme 嗰陣。另外都 update 咗 plugin 個 author URL 去 https://github.com/justinwxng，同埋清走埋 Obsidian 1.4.5 個 css-scrollbar warning。"
   }
 }
