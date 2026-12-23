@@ -7,6 +7,9 @@
  */
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { By, Key } from "selenium-webdriver";
 import {
   E2E_CUE_LOG_FENCE,
@@ -36,6 +39,15 @@ import {
   waitForNotice,
   waitForPlugin,
 } from "./lib/obsidian.mjs";
+
+const UPDATE_NOTE_CATALOG_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../src/core/update-notes.json",
+);
+
+function normalizeNoticeText(text) {
+  return String(text).replace(/\s+/g, " ").trim();
+}
 
 const skipReason = e2eSkipReason();
 assertRequiredE2eReady(skipReason);
@@ -2114,6 +2126,20 @@ describe("Obsidian Selenium health check", { skip: skipReason || undefined, conc
   it("shows a short What's new notice after a version change and does not nag", async () => {
     await check(driver, "update-note", async () => {
       try {
+        const updateNote = JSON.parse(
+          readFileSync(UPDATE_NOTE_CATALOG_PATH, "utf8"),
+        );
+        const expectedEn = normalizeNoticeText(updateNote.body.en);
+        const expectedZhHant = normalizeNoticeText(updateNote.body["zh-Hant"]);
+        assert.ok(expectedEn.length > 0);
+        assert.ok(expectedZhHant.length > 0);
+        assert.match(expectedEn, /[A-Za-z]/);
+        assert.doesNotMatch(expectedEn, /\p{Script=Han}/u);
+        assert.match(expectedZhHant, /\p{Script=Han}/u);
+        const current = await driver.executeScript(
+          `return app.plugins.getPlugin("atomic-tracker").manifest.version`,
+        );
+        assert.equal(updateNote.version, current);
         await driver.executeScript(`
           const plugin = app.plugins.getPlugin("atomic-tracker");
           plugin.settings.language = "en";
@@ -2121,16 +2147,19 @@ describe("Obsidian Selenium health check", { skip: skipReason || undefined, conc
           plugin.promptUpdateNoteIfNeeded();
         `);
         await waitCss(driver, '[data-testid="atomic-update-note-notice"]');
-        const englishNotice = await waitForNotice(driver, "What's new in");
-        assert.match(String(englishNotice), /dashboard/i);
-        assert.match(String(englishNotice), /book shelf/);
+        const englishNotice = await waitForNotice(
+          driver,
+          `What's new in ${current}`,
+        );
+        assert.ok(
+          normalizeNoticeText(englishNotice).includes(expectedEn),
+          `Expected English notice to include catalog body: ${englishNotice}`,
+        );
+        assert.doesNotMatch(String(englishNotice), /\p{Script=Han}/u);
         const leftoverModals = await driver.findElements(
           By.css('[data-testid="atomic-update-note-modal"]'),
         );
         assert.equal(leftoverModals.length, 0);
-        const current = await driver.executeScript(
-          `return app.plugins.getPlugin("atomic-tracker").manifest.version`,
-        );
         await driver.wait(async () => {
           const seen = await driver.executeScript(
             `return app.plugins.getPlugin("atomic-tracker").settings.lastSeenUpdateNoteVersion`,
@@ -2144,10 +2173,14 @@ describe("Obsidian Selenium health check", { skip: skipReason || undefined, conc
           plugin.settings.lastSeenUpdateNoteVersion = "0.0.0";
           plugin.promptUpdateNoteIfNeeded();
         `);
-        const cantoneseNotice = await waitForNotice(driver, "書架");
-        assert.match(String(cantoneseNotice), /cue card/);
-        assert.match(String(cantoneseNotice), /Dashboard/);
-        assert.match(String(cantoneseNotice), /更新說明/);
+        const cantoneseNotice = await waitForNotice(
+          driver,
+          `${current} 更新說明`,
+        );
+        assert.ok(
+          normalizeNoticeText(cantoneseNotice).includes(expectedZhHant),
+          `Expected zh-Hant notice to include catalog body: ${cantoneseNotice}`,
+        );
         assert.doesNotMatch(String(cantoneseNotice), /What's new in/);
 
         await driver.executeScript(`
