@@ -2873,7 +2873,7 @@
   max-width: 100%;
   height: var(--input-height);
   margin: 0;
-  padding: 0 22px 0 0;
+  padding: 0 28px 0 0;
   border: 0;
   border-radius: 0;
   background-color: transparent;
@@ -2922,7 +2922,12 @@
   background-color: var(--background-modifier-form-field);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--input-radius, var(--radius-s, 4px));
-  padding: var(--size-2-1, 4px) var(--size-2-2, 8px);
+  padding: var(--size-2-1, 2px) 26px var(--size-2-1, 2px) var(--size-2-3, 6px);
+  text-overflow: ellipsis;
+}
+
+.atomic-modal-input-full {
+  width: 100%;
 }
 
 /* Settings tab: one habit = one labeled card (activity row + color row). */
@@ -2933,7 +2938,8 @@
   gap: 8px 12px;
 }
 
-.atomic-setting-exercise-type.setting-item {
+.atomic-setting-exercise-type.setting-item,
+.setting-items > .atomic-setting-exercise-type.setting-item {
   margin-top: 14px;
   padding: 12px 14px 8px;
   border: 1px solid var(--background-modifier-border);
@@ -2943,7 +2949,8 @@
   box-shadow: inset 3px 0 0 var(--interactive-accent);
 }
 
-.atomic-setting-exercise-type.setting-item + .atomic-setting-colors.setting-item {
+.atomic-setting-exercise-type.setting-item + .atomic-setting-colors.setting-item,
+.setting-items > .atomic-setting-exercise-type.setting-item + .atomic-setting-colors.setting-item {
   margin-top: 0;
   padding: 4px 14px 14px;
   border: 1px solid var(--background-modifier-border);
@@ -2954,7 +2961,9 @@
 }
 
 .atomic-setting-exercise-type.is-disabled.setting-item,
-.atomic-setting-exercise-type.is-disabled.setting-item + .atomic-setting-colors.setting-item {
+.setting-items > .atomic-setting-exercise-type.is-disabled.setting-item,
+.atomic-setting-exercise-type.is-disabled.setting-item + .atomic-setting-colors.setting-item,
+.setting-items > .atomic-setting-exercise-type.is-disabled.setting-item + .atomic-setting-colors.setting-item {
   box-shadow: inset 3px 0 0 var(--text-faint);
 }
 

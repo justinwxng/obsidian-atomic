@@ -2087,7 +2087,7 @@ function promptText(app, title, defaultValue, language) {
         contentEl.createEl("h2", { text: title });
         new import_obsidian.Setting(contentEl).addText((text) => {
           text.setValue(defaultValue);
-          text.inputEl.setCssStyles({ width: "100%" });
+          text.inputEl.addClass("atomic-modal-input-full");
           text.onChange((v) => {
             this.value = v;
           });
@@ -4537,6 +4537,131 @@ function renderDashboardRecent(root, model, ctx) {
   }
 }
 
+// src/core/digit-roll.ts
+function rollChars(text) {
+  const chars = [...String(text)];
+  const last = chars.length - 1;
+  return chars.map((char, index) => {
+    if (/^\d$/.test(char)) {
+      return {
+        kind: "digit",
+        value: Number(char),
+        indexFromRight: last - index
+      };
+    }
+    return { kind: "glyph", value: char };
+  });
+}
+
+// src/views/digit-roll.ts
+function viewOf(el) {
+  return el.ownerDocument.defaultView;
+}
+function prefersReducedMotion2(el) {
+  const view = viewOf(el);
+  if (!view?.matchMedia) return false;
+  return view.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+function isDigitEl(node) {
+  if (!node || typeof node.classList?.contains !== "function") return false;
+  return node.classList.contains("atomic-digit");
+}
+function makeDigit(parent, start) {
+  const digit = parent.createSpan({ cls: "atomic-digit" });
+  digit.createSpan({ cls: "atomic-digit-ghost", text: String(start) });
+  const clip = digit.createSpan({
+    cls: "atomic-digit-clip",
+    attr: { "aria-hidden": "true" }
+  });
+  const reel = clip.createSpan({ cls: "atomic-reel" });
+  reel.setCssProps({ "--d": String(start) });
+  for (let i = 0; i < 10; i++) reel.createSpan({ text: String(i) });
+  return digit;
+}
+function makeGlyph(parent, value) {
+  return parent.createSpan({ cls: "atomic-glyph", text: value });
+}
+function putChildren(el, nodes) {
+  if (typeof el.replaceChildren === "function") {
+    el.replaceChildren(...nodes);
+    return;
+  }
+  el.empty();
+  for (const node of nodes) {
+    if (typeof el.appendChild === "function") el.appendChild(node);
+  }
+}
+function applyDigit(node, value) {
+  const reel = node.querySelector(".atomic-reel");
+  if (!reel || typeof reel.setCssProps !== "function") return;
+  reel.setCssProps({ "--d": String(value) });
+}
+function setRoll(el, text, animate) {
+  const motion = animate && !prefersReducedMotion2(el);
+  const old = Array.from(el.children).reverse();
+  const next = [];
+  for (const part of rollChars(text)) {
+    switch (part.kind) {
+      case "digit": {
+        const prev = old[part.indexFromRight];
+        let node;
+        if (isDigitEl(prev)) {
+          node = prev;
+        } else {
+          node = makeDigit(el, motion ? 0 : part.value);
+          if (motion) node.classList.add("is-entering");
+        }
+        node.setCssProps({ "--i": String(part.indexFromRight) });
+        const ghost = node.firstChild;
+        if (ghost) ghost.textContent = String(part.value);
+        next.push({ node, digit: part.value });
+        break;
+      }
+      case "glyph":
+        next.push({ node: makeGlyph(el, part.value), digit: null });
+        break;
+      default: {
+        const unseen = part;
+        throw new Error(`Unknown roll char: ${JSON.stringify(unseen)}`);
+      }
+    }
+  }
+  putChildren(el, next.map((item) => item.node));
+  el.setAttribute("aria-label", text);
+  const apply = () => {
+    for (const item of next) {
+      if (item.digit !== null) applyDigit(item.node, item.digit);
+    }
+  };
+  const view = viewOf(el);
+  if (motion && view?.requestAnimationFrame) {
+    void el.offsetWidth;
+    view.requestAnimationFrame(apply);
+  } else {
+    apply();
+  }
+}
+function appendRoll(parent, text, animate = false) {
+  const el = parent.createSpan({
+    cls: "atomic-roll",
+    attr: { "data-testid": "atomic-roll" }
+  });
+  setRoll(el, text, animate);
+  return el;
+}
+function playRolls(root) {
+  const nodes = root.querySelectorAll(".atomic-roll");
+  for (const node of Array.from(nodes)) {
+    if (typeof node.empty !== "function") continue;
+    const el = node;
+    if (prefersReducedMotion2(el)) continue;
+    const text = el.getAttribute("aria-label");
+    if (!text) continue;
+    el.empty();
+    setRoll(el, text, true);
+  }
+}
+
 // src/views/dashboard.ts
 var renderGeneration = /* @__PURE__ */ new WeakMap();
 var dashboardPaint = new PaintMemo(
@@ -4584,7 +4709,8 @@ function renderHeader(root, model, ctx, onYear) {
     button.addEventListener("click", () => onYear(target));
   };
   yearButton("\u2039", "view.dashboard.prevYear", "atomic-dashboard-year-prev", model.year - 1);
-  switcher.createSpan({ cls: "atomic-stepper-value", text: String(model.year) });
+  const yearValue = switcher.createSpan({ cls: "atomic-stepper-value" });
+  appendRoll(yearValue, String(model.year));
   yearButton("\u203A", "view.dashboard.nextYear", "atomic-dashboard-year-next", model.year + 1);
   const range = top.createDiv({ cls: "atomic-readout atomic-dash-range" });
   if (model.firstDate && model.lastDate) {
@@ -4622,12 +4748,12 @@ function appendKpiCard(grid, id, label) {
 function appendHoursMinutes(target, totalMinutes, ctx, tight) {
   const { hours, minutes } = splitHoursMinutes(totalMinutes);
   const unit = tight ? "atomic-unit is-tight" : "atomic-unit";
-  target.appendText(formatCount(hours));
+  appendRoll(target, formatCount(hours));
   target.createSpan({
     cls: unit,
     text: t("view.dashboard.hourUnitShort", ctx.language)
   });
-  target.appendText(String(minutes).padStart(2, "0"));
+  appendRoll(target, String(minutes).padStart(2, "0"));
   target.createSpan({
     cls: unit,
     text: t("view.dashboard.minuteUnitShort", ctx.language)
@@ -4646,7 +4772,7 @@ function renderKpis(root, model, ctx) {
   );
   if (exercise.length) {
     const sessions = appendKpiCard(grid, "sessions", t("view.dashboard.kpiSessions", ctx.language));
-    sessions.value.setText(formatCount(model.totalSessions));
+    appendRoll(sessions.value, formatCount(model.totalSessions));
     appendCatalogLabel(sessions.hint, splitText(exercise, ctx.language, (card) => card.count));
     const time = appendKpiCard(grid, "exercise-time", t("view.dashboard.kpiExerciseTime", ctx.language));
     appendHoursMinutes(time.value, model.totalExerciseMinutes, ctx, false);
@@ -4659,7 +4785,7 @@ function renderKpis(root, model, ctx) {
   }
   if (model.totalVolumeKg != null) {
     const volume = appendKpiCard(grid, "volume", t("view.dashboard.kpiVolume", ctx.language));
-    volume.value.appendText(formatKg(model.totalVolumeKg));
+    appendRoll(volume.value, formatKg(model.totalVolumeKg));
     volume.value.createSpan({
       cls: "atomic-unit",
       text: t("view.dashboard.kgUnit", ctx.language)
@@ -4680,7 +4806,7 @@ function renderKpis(root, model, ctx) {
   }
 }
 function appendStat(parent, value, unit) {
-  parent.appendText(value);
+  appendRoll(parent, value);
   parent.createSpan({ cls: "atomic-unit", text: unit });
 }
 function appendDetail(parent, value, unit) {
@@ -4817,7 +4943,7 @@ function renderActivities(root, model, ctx) {
   renderLedgerHead(ledger, ctx);
   for (const card of model.activities) renderActivityRow(ledger, card, ctx);
 }
-async function renderDashboard(el, data, activityTypes, year, language, timezone) {
+async function renderDashboard(el, data, activityTypes, year, language, timezone, animateRolls = false) {
   const generation = (renderGeneration.get(el) ?? 0) + 1;
   renderGeneration.set(el, generation);
   const input = await collectDashboardInput(data, activityTypes, year);
@@ -4831,7 +4957,7 @@ async function renderDashboard(el, data, activityTypes, year, language, timezone
   });
   const ctx = { data, language, timezone, year };
   const onYear = (nextYear) => {
-    void renderDashboard(el, data, activityTypes, nextYear, language, timezone);
+    void renderDashboard(el, data, activityTypes, nextYear, language, timezone, true);
   };
   renderHeader(root, model, ctx, onYear);
   renderKpis(root, model, ctx);
@@ -4839,6 +4965,10 @@ async function renderDashboard(el, data, activityTypes, year, language, timezone
   renderDashboardMonthly(root, model, ctx);
   renderDashboardDetails(root, model, ctx);
   renderDashboardRecent(root, model, ctx);
+  if (!animateRolls || prefersReducedMotion2(root)) return;
+  const view = root.ownerDocument.defaultView;
+  if (view?.requestAnimationFrame) view.requestAnimationFrame(() => playRolls(root));
+  else playRolls(root);
 }
 
 // src/util/book-shelf-layout.ts
@@ -5056,7 +5186,7 @@ function hoverFineMedia() {
   if (typeof window.matchMedia !== "function") return null;
   return window.matchMedia("(hover: hover) and (pointer: fine), (pointer: none)");
 }
-function prefersReducedMotion2() {
+function prefersReducedMotion3() {
   if (typeof window.matchMedia !== "function") return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -5156,7 +5286,7 @@ function createBook(parent, item, data, language, ribbonColor, readout) {
     if (!bookClickOpensNote({
       hoverFine,
       coverOpen,
-      reducedMotion: prefersReducedMotion2()
+      reducedMotion: prefersReducedMotion3()
     })) {
       const shelf = parent.closest(".atomic-book-shelf") ?? parent;
       closeOpenCovers(shelf);
@@ -6157,7 +6287,7 @@ var NewGymExerciseModal = class extends import_obsidian6.Modal {
     contentEl.createEl("h2", { text: t("modal.gymNewExerciseTitle", this.language) });
     new import_obsidian6.Setting(contentEl).setName(t("modal.gymExerciseName", this.language)).addText((text) => {
       text.inputEl.setAttr("data-testid", "atomic-gym-new-exercise-name");
-      text.inputEl.setCssStyles({ width: "100%" });
+      text.inputEl.addClass("atomic-modal-input-full");
       text.onChange((value) => {
         this.exercise = value;
       });
@@ -6481,10 +6611,10 @@ function elapsedClock(iso, now = Date.now()) {
   const pad = (value) => String(value).padStart(2, "0");
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 }
-function paintTimer(plugin, el, sourcePath) {
-  void renderAtomicTimer(plugin, el, sourcePath);
+function paintTimer(plugin, el, sourcePath, options) {
+  void renderAtomicTimer(plugin, el, sourcePath, void 0, options);
 }
-async function renderAtomicTimer(plugin, el, sourcePath, generation) {
+async function renderAtomicTimer(plugin, el, sourcePath, generation, options) {
   const markdown = sourcePath ? await plugin.data.readCachedBody(sourcePath) : "";
   if (isStaleBlockRender(el, generation)) {
     return;
@@ -6563,7 +6693,9 @@ async function renderAtomicTimer(plugin, el, sourcePath, generation) {
             new import_obsidian8.Notice(
               t("notice.timerLogged", plugin.settings.language, { minutes: minutes2 })
             );
-            paintTimer(plugin, el, sourcePath);
+            paintTimer(plugin, el, sourcePath, {
+              rollFrom: String(displayedTimerMinutes(readTimerFrontmatter(latest)))
+            });
             return;
           }
           case "item": {
@@ -6579,6 +6711,7 @@ async function renderAtomicTimer(plugin, el, sourcePath, generation) {
               plugin.settings.language
             );
             if (note === null) return;
+            const before = displayedTimerMinutes(itemFrontmatter);
             const result = stopTimer({
               markdown: latest,
               startedAtIso: itemFrontmatter.timerStartedAt,
@@ -6591,7 +6724,7 @@ async function renderAtomicTimer(plugin, el, sourcePath, generation) {
                 minutes: result.minutes
               })
             );
-            paintTimer(plugin, el, sourcePath);
+            paintTimer(plugin, el, sourcePath, { rollFrom: String(before) });
             return;
           }
           default: {
@@ -6618,7 +6751,14 @@ async function renderAtomicTimer(plugin, el, sourcePath, generation) {
     return;
   }
   appendCatalogLabel(caption, t("view.timer.caption", language));
-  clock.appendText(String(minutes));
+  const shown = options?.rollFrom ?? String(minutes);
+  const roll = appendRoll(clock, shown);
+  if (options?.rollFrom != null && options.rollFrom !== String(minutes)) {
+    const view = clock.ownerDocument.defaultView;
+    const apply = () => setRoll(roll, String(minutes), true);
+    if (view?.requestAnimationFrame) view.requestAnimationFrame(apply);
+    else apply();
+  }
   clock.createSpan({ cls: "atomic-unit", text: t("view.timer.minuteUnit", language) });
   actions.createEl("button", {
     text: t("view.timer.start", plugin.settings.language),
@@ -6720,7 +6860,8 @@ async function renderTodaySessions(el, data, activityTypes, dateStr, language, g
     name.createSpan({ text: labelForLanguage(activity.label, language) });
     const sum = line.createSpan({ cls: "atomic-recent-sum" });
     if (session2) {
-      sum.createEl("strong", { text: String(session2.minutes) });
+      const minutes = sum.createEl("strong");
+      appendRoll(minutes, String(session2.minutes));
       sum.appendText(" ");
       appendInlineCatalog(sum, t("view.dashboard.minuteWord", language));
     } else {
@@ -7518,12 +7659,11 @@ function writePropertyValue(app, file, key, value, valueContainer) {
     }
   }
   if (!(file instanceof import_obsidian11.TFile)) return;
-  void app.fileManager.processFrontMatter(
-    file,
-    (frontmatter) => {
-      frontmatter[key] = value;
-    }
-  );
+  void app.fileManager.processFrontMatter(file, (frontmatter) => {
+    frontmatter[key] = value;
+  }).catch((error) => {
+    console.error("Atomic Tracker: failed to update property", key, error);
+  });
 }
 function hideNativeEditors(valueContainer) {
   for (const child of Array.from(valueContainer.children)) {
@@ -7533,6 +7673,17 @@ function hideNativeEditors(valueContainer) {
       child.addClass(HIDDEN_CLASS);
     }
   }
+}
+function restorePropertyEditors(root) {
+  root.querySelectorAll(`.${SELECT_CLASS}`).forEach((node) => {
+    node.remove();
+  });
+  root.querySelectorAll(`.${HIDDEN_CLASS}`).forEach((node) => {
+    if (node.instanceOf(HTMLElement)) {
+      node.removeClass(HIDDEN_CLASS);
+      node.hidden = false;
+    }
+  });
 }
 function syncExistingSelect(selectEl, spec, currentValue, fallbackValue) {
   const lastChanged = Number.parseInt(selectEl.dataset.lastChanged || "0", 10);
@@ -7687,6 +7838,7 @@ function registerPropertySelects(plugin, options) {
       window.cancelAnimationFrame(injectFrame);
       injectFrame = null;
     }
+    restorePropertyEditors(document.body);
   });
   plugin.app.workspace.onLayoutReady(() => {
     observer.observe(document.body, { childList: true, subtree: true });
@@ -7699,7 +7851,7 @@ var import_obsidian12 = require("obsidian");
 
 // src/core/update-notes.json
 var update_notes_default = {
-  version: "1.5.5",
+  version: "1.5.6",
   body: {
     en: "Atomic has a new look. The dashboard, heatmap, cue cards, book shelf, and timer got a new design. Give them a try.",
     "zh-Hant": "Atomic \u500B\u6A23\u65B0\u5497 \u2014 Dashboard\u3001Heat Map\u3001cue cards\u3001\u66F8\u67B6\u540C timer \u90FD\u6539\u5497\u500B\u8A2D\u8A08\uFF0C\u5FEB\u5572\u8A66\u5413\u5566\uFF01"

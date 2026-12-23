@@ -183,12 +183,13 @@ function writePropertyValue(
   }
 
   if (!(file instanceof TFile)) return;
-  void app.fileManager.processFrontMatter(
-    file,
-    (frontmatter: Record<string, unknown>) => {
+  void app.fileManager
+    .processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
       frontmatter[key] = value;
-    },
-  );
+    })
+    .catch((error) => {
+      console.error("Atomic Tracker: failed to update property", key, error);
+    });
 }
 
 function hideNativeEditors(valueContainer: HTMLElement): void {
@@ -199,6 +200,18 @@ function hideNativeEditors(valueContainer: HTMLElement): void {
       child.addClass(HIDDEN_CLASS);
     }
   }
+}
+
+export function restorePropertyEditors(root: ParentNode): void {
+  root.querySelectorAll(`.${SELECT_CLASS}`).forEach((node) => {
+    node.remove();
+  });
+  root.querySelectorAll(`.${HIDDEN_CLASS}`).forEach((node) => {
+    if (node.instanceOf(HTMLElement)) {
+      node.removeClass(HIDDEN_CLASS);
+      node.hidden = false;
+    }
+  });
 }
 
 function syncExistingSelect(
@@ -402,6 +415,7 @@ export function registerPropertySelects(
       window.cancelAnimationFrame(injectFrame);
       injectFrame = null;
     }
+    restorePropertyEditors(document.body);
   });
   plugin.app.workspace.onLayoutReady(() => {
     observer.observe(document.body, { childList: true, subtree: true });

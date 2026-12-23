@@ -1688,6 +1688,33 @@ describe("Obsidian Selenium health check", { skip: skipReason || undefined, conc
         )?.scrollIntoView({ block: "center", inline: "nearest" });
       `);
       await shot(driver, "property-selects");
+
+      // Disabling the plugin must remove injected selects and restore native editors.
+      const teardown = await driver.executeScript(`
+        return (async () => {
+          const beforeSelects = document.querySelectorAll('[data-testid="atomic-property-select"]').length;
+          const beforeHidden = document.querySelectorAll('.atomic-property-native-hidden').length;
+          await app.plugins.disablePlugin("atomic-tracker");
+          await new Promise((r) => setTimeout(r, 250));
+          const afterDisableSelects = document.querySelectorAll('[data-testid="atomic-property-select"]').length;
+          const afterDisableHidden = document.querySelectorAll('.atomic-property-native-hidden').length;
+          await app.plugins.enablePlugin("atomic-tracker");
+          await new Promise((r) => setTimeout(r, 700));
+          const afterEnableSelects = document.querySelectorAll('[data-testid="atomic-property-select"]').length;
+          return {
+            beforeSelects,
+            beforeHidden,
+            afterDisableSelects,
+            afterDisableHidden,
+            afterEnableSelects,
+          };
+        })();
+      `);
+      assert.ok(teardown.beforeSelects > 0, "expected property selects before disable");
+      assert.ok(teardown.beforeHidden > 0, "expected hidden native editors before disable");
+      assert.equal(teardown.afterDisableSelects, 0, "disable removes injected property selects");
+      assert.equal(teardown.afterDisableHidden, 0, "disable restores native property editors");
+      assert.ok(teardown.afterEnableSelects > 0, "re-enable restores property selects");
     });
   });
 
@@ -2412,6 +2439,22 @@ ${E2E_CUE_LOG_FENCE}
           By.css('[data-testid="atomic-setting-shades-label"]'),
         );
         assert.equal(await shadeLabel.getText(), "Heatmap shades");
+
+        const cardStyle = await driver.executeScript(`
+          const top = arguments[0];
+          const bottom = arguments[1];
+          const ts = getComputedStyle(top);
+          const bs = getComputedStyle(bottom);
+          return {
+            topBg: ts.backgroundColor,
+            bottomBg: bs.backgroundColor,
+            topRadius: ts.borderTopLeftRadius,
+            bottomRadius: bs.borderBottomLeftRadius,
+          };
+        `, row, colors);
+        assert.equal(cardStyle.topBg, cardStyle.bottomBg, `${id} settings card halves match`);
+        assert.equal(cardStyle.topRadius, "10px", `${id} settings card top row is rounded`);
+        assert.equal(cardStyle.bottomRadius, "10px", `${id} settings card bottom row is rounded`);
       }
 
       const gymRow = await driver.findElement(
@@ -2497,6 +2540,45 @@ ${E2E_CUE_LOG_FENCE}
         );
         return path.includes("Bookshelf.base");
       }, 10000);
+
+      // Verify Bases table dropdowns leave clearance for Obsidian's chevron arrow.
+      const basesTableYaml = [
+        "filters:",
+        "  and:",
+        '    - \'file.inFolder("atomics/hobbies/Reading/Items")\'',
+        "views:",
+        "  - type: table",
+        "    name: Table",
+        "    order:",
+        "      - file.name",
+        "      - status",
+        "",
+      ].join("\n");
+      const basesSelectPad = await driver.executeScript(`
+        return (async () => {
+          const tablePath = "E2E/BasesTableCheck.base";
+          const yaml = arguments[0];
+          if (!app.vault.getAbstractFileByPath(tablePath)) {
+            await app.vault.create(tablePath, yaml);
+          }
+          await app.workspace.openLinkText(tablePath, "", false);
+          for (let i = 0; i < 40; i++) {
+            const sel = document.querySelector('.bases-td[data-property="note.status"] .atomic-property-select');
+            if (sel) {
+              const cs = getComputedStyle(sel);
+              return { paddingRight: parseFloat(cs.paddingRight), textOverflow: cs.textOverflow };
+            }
+            await new Promise((r) => setTimeout(r, 150));
+          }
+          return null;
+        })();
+      `, basesTableYaml);
+      assert.ok(basesSelectPad, "expected Bases table status dropdown");
+      assert.ok(
+        basesSelectPad.paddingRight >= 24,
+        `Bases dropdown paddingRight=${basesSelectPad.paddingRight}px must clear chevron`,
+      );
+      assert.equal(basesSelectPad.textOverflow, "ellipsis");
 
       await openAtomicSettings(driver);
       const readingRow = await waitCss(
