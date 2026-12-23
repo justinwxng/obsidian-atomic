@@ -181,7 +181,7 @@ class NewGymExerciseModal extends Modal {
       .setName(t("modal.gymExerciseName", this.language))
       .addText((text) => {
         text.inputEl.setAttr("data-testid", "atomic-gym-new-exercise-name");
-        text.inputEl.setCssStyles({ width: "100%" });
+        text.inputEl.addClass("atomic-modal-input-full");
         text.onChange((value) => {
           this.exercise = value;
         });

@@ -311,6 +311,14 @@ test("plugin UI keeps stable Selenium data-testid hooks", () => {
   assert.doesNotMatch(properties, /fitness-plugin, \.atomic-block-host/);
   assert.match(properties, /instanceOf\(Element\)/);
   assert.doesNotMatch(properties, /instanceof Element/);
+  assert.match(properties, /export function restorePropertyEditors/);
+  assert.match(properties, /restorePropertyEditors\(document\.body\)/);
+  assert.match(properties, /\.processFrontMatter\([\s\S]*?\.catch\(/);
+
+  const gymSetupFile = src("src/commands/gym-log-setup.ts");
+  assert.doesNotMatch(gymSetupFile, /setCssStyles\(\{\s*width:/);
+  const promptTextFile = src("src/util/prompt-text.ts");
+  assert.doesNotMatch(promptTextFile, /setCssStyles\(\{\s*width:/);
 
   const health = src("e2e/health-check.test.mjs");
   assert.match(health, /atomic-heatmap-month/);
@@ -378,7 +386,11 @@ test("plugin UI keeps stable Selenium data-testid hooks", () => {
 
   const styles = src("styles.css");
   assert.match(styles, /atomic-setting-field-label/);
-  assert.match(styles, /fonts\/caveat-latin-400\.woff2/);
+  assert.match(styles, /\.setting-items > \.atomic-setting-exercise-type\.setting-item/);
+  assert.match(styles, /\.bases-td \.atomic-property-select[\s\S]*?padding:\s*var\(--size-2-1,\s*2px\)\s*26px/);
+  assert.match(styles, /\.atomic-modal-input-full/);
+  assert.doesNotMatch(styles, /fonts\/caveat-latin-400\.woff2/);
+  assert.match(styles, /--atomic-cue-font:[^;]*cursive;/);
   assert.match(styles, /Atomic Cue CJK/);
   assert.match(styles, /DFKai-SB/);
   assert.match(styles, /max-height:\s*none/);
