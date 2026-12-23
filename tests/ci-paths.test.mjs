@@ -197,6 +197,6 @@ test("manifest authorUrl points at the GitHub profile, not the plugin repo", () 
   const manifest = JSON.parse(
     readFileSync(join(root, "manifest.json"), "utf8"),
   );
-  assert.equal(manifest.authorUrl, "https://github.com/justinw0ng");
+  assert.equal(manifest.authorUrl, "https://github.com/justinwxng");
   assert.equal(String(manifest.authorUrl).includes("obsidian-atomic"), false);
 });

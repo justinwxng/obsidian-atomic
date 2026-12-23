@@ -1234,9 +1234,9 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding-bottom: 2px;
-  /* Overlay tokens hide Obsidian thumbs. Native bars still paint unless
-     scrollbar-width is none. The year still scrolls. */
-  scrollbar-width: none;
+  /* Use Obsidian's native scrollbar token so the heatmap year still scrolls
+     without a visible bar and avoids css-scrollbar warnings on 1.4.5. */
+  --scrollbar-native-width: none;
 }
 
 .fitness-plugin .atomic-heat-scroll::-webkit-scrollbar {
