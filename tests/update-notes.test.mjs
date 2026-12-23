@@ -153,27 +153,66 @@ test("update-notes.json version matches manifest.json version", () => {
   assert.equal(UPDATE_NOTE.version, manifest.version);
 });
 
+function assertBilingualCatalog(raw) {
+  const parsed = parseUpdateNote(raw);
+  assert.ok(parsed, "expected valid bilingual update note schema");
+  assert.deepEqual(Object.keys(raw).sort(), ["body", "version"]);
+  assert.deepEqual(Object.keys(raw.body).sort(), ["en", "zh-Hant"]);
+  assert.equal(raw.version, parsed.version);
+  assert.equal(raw.body.en, parsed.body.en);
+  assert.equal(raw.body["zh-Hant"], parsed.body["zh-Hant"]);
+  assert.match(parsed.body.en, /[A-Za-z]/);
+  assert.doesNotMatch(parsed.body.en, /\p{Script=Han}/u);
+  assert.match(parsed.body["zh-Hant"], /\p{Script=Han}/u);
+  return parsed;
+}
+
 test("bundled update notes catalog is bilingual", () => {
   const disk = JSON.parse(
     readFileSync(join(root, "src/core/update-notes.json"), "utf8"),
   );
-  const bodies = UPDATE_NOTE.body;
-  assert.ok(parsePluginSemver(UPDATE_NOTE.version));
-  assert.ok(bodies.en.length > 0);
-  assert.ok(bodies["zh-Hant"].length > 0);
-  assert.equal(disk.version, UPDATE_NOTE.version);
-  assert.equal(disk.body.en, bodies.en);
-  assert.equal(disk.body["zh-Hant"], bodies["zh-Hant"]);
-  assert.equal(UPDATE_NOTE.body.en, bodies.en);
-  assert.equal(UPDATE_NOTE.body["zh-Hant"], bodies["zh-Hant"]);
-  assert.match(bodies.en, /dashboard/i);
-  assert.match(bodies.en, /book shelf/);
-  assert.match(bodies.en, /cue cards/);
-  assert.doesNotMatch(bodies.en, /command palette|daily notes|templates/);
-  assert.match(bodies["zh-Hant"], /Dashboard/);
-  assert.match(bodies["zh-Hant"], /書架/);
-  assert.match(bodies["zh-Hant"], /cue card/);
-  assert.doesNotMatch(bodies["zh-Hant"], /command palette|create daily note|template/);
+  const parsed = assertBilingualCatalog(disk);
+  assert.deepEqual(parsed, UPDATE_NOTE);
+});
+
+test("bilingual catalog check accepts release copy without specific feature words", () => {
+  const next = JSON.parse(
+    updateNoteDocument(
+      "1.5.8",
+      "Fixed repeating chevron arrows on the gym log exercise dropdown when using custom dark themes. Updated the plugin author URL to https://github.com/justinwxng and cleared the Obsidian 1.4.5 css-scrollbar lint warning.",
+      "整好咗 Gym log 動作 dropdown 啲箭嘴重複疊住嘅問題，特別係用緊 dark theme 嗰陣。另外都 update 咗 plugin 個 author URL 去 https://github.com/justinwxng，同埋清走埋 Obsidian 1.4.5 個 css-scrollbar warning。",
+    ),
+  );
+  const parsed = assertBilingualCatalog(next);
+  assert.equal(parsed.version, "1.5.8");
+});
+
+test("bilingual catalog check rejects wrong script, untrimmed whitespace, and extra keys", () => {
+  assert.throws(() =>
+    assertBilingualCatalog({
+      version: "1.5.8",
+      body: { en: "中文內容", "zh-Hant": "中文內容" },
+    }),
+  );
+  assert.throws(() =>
+    assertBilingualCatalog({
+      version: "1.5.8",
+      body: { en: "Fixed dropdown arrows.", "zh-Hant": "Fixed dropdown arrows." },
+    }),
+  );
+  assert.throws(() =>
+    assertBilingualCatalog({
+      version: "1.5.8",
+      body: { en: "  Fixed dropdown arrows.", "zh-Hant": "整好咗箭嘴。" },
+    }),
+  );
+  assert.throws(() =>
+    assertBilingualCatalog({
+      version: "1.5.8",
+      extra: true,
+      body: { en: "Fixed dropdown arrows.", "zh-Hant": "整好咗箭嘴。" },
+    }),
+  );
 });
 
 test("requiredUpdateNoteBodies rejects a blank or mismatched note", () => {
